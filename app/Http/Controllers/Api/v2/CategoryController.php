@@ -63,7 +63,13 @@ class CategoryController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        //
+        $category = Category::find($id);
+        if (!$category) {
+            return ApiResponse::error(null, "Category not found", 404);
+        }
+        $category->update($validated);
+        return ApiResponse::success($category, 'Category updated');
+
     }
 
     /**
@@ -74,7 +80,8 @@ class CategoryController extends Controller
      */
     public function destroy(string $id)
     {
-        //
+        $category = Category::whereId($id)->delete();
+        return ApiResponse::success($category, 'Category deleted');
     }
 
     /**
@@ -85,6 +92,8 @@ class CategoryController extends Controller
      */
     public function trash(Request $request)
     {
+        $trashed = Category::onlyTrashed()->get();
+        return ApiResponse::success($trashed, 'Trashed categories retrieved');
     }
 
     /**
@@ -94,6 +103,8 @@ class CategoryController extends Controller
      */
     public function recoverAll()
     {
+        $categories = Category::onlyTrashed()->restore();
+        return ApiResponse::success($categories, 'All categories recovered');
     }
 
     /**
@@ -103,9 +114,12 @@ class CategoryController extends Controller
      */
     public function removeAll()
     {
+        $categories = Category::onlyTrashed()->forceDelete();
+    
+        return ApiResponse::success($categories, 'All categories permanently deleted');
     }
 
-    /**
+    /** 
      * Recover specified soft deleted category from trash
      *
      * @param string $id
@@ -113,6 +127,12 @@ class CategoryController extends Controller
      */
     public function recoverOne(string $id)
     {
+        $category = Category::onlyTrashed()->whereId($id);
+        if (!$category) {
+            return ApiResponse::error(null, 'Category not found', 404);
+        }
+        $category->restore();
+        return ApiResponse::success($category, 'Category recovered');
     }
 
     /**
@@ -123,5 +143,11 @@ class CategoryController extends Controller
      */
     public function removeOne(string $id)
     {
+        $category = Category::onlyTrashed()->whereId($id);
+        if (!$category) {
+            return ApiResponse::error(null, 'Category not found', 404);
+        }
+        $category->forceDelete();
+        return ApiResponse::success($category, 'Category permanently deleted');
     }
 }

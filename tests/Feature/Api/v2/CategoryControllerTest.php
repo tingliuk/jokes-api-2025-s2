@@ -142,3 +142,134 @@ test('create category description too short error', function () {
             'description',
         ]);
 });
+
+
+test('update category successfully', function () {
+    $category = Category::factory()->create(['title' => 'Old Title']);
+
+    $data = ['title' => 'New Title', 'description' => 'Updated description'];
+
+    $response = $this->putJson('/api/' . API_VER . '/categories/' . $category->id, $data);
+
+    $response
+        ->assertStatus(200)
+        ->assertJsonFragment(['title' => 'New Title']);
+
+    $this->assertDatabaseHas('categories', ['title' => 'New Title']);
+});
+
+test('update category with validation errors', function () {
+    $category = Category::factory()->create();
+
+    $data = ['title' => '', 'description' => 'short'];
+
+    $response = $this->putJson('/api/' . API_VER . '/categories/' . $category->id, $data);
+
+    $response
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['title', 'description']);
+});
+
+test('delete category successfully', function () {
+    $category = Category::factory()->create();
+
+    $response = $this->deleteJson('/api/' . API_VER . '/categories/' . $category->id);
+
+    $response
+        ->assertStatus(200)
+        ->assertJsonFragment(['message' => 'Category deleted']);
+
+    $this->assertSoftDeleted('categories', ['id' => $category->id]);
+});
+
+test('delete category fails when not found', function () {
+    $response = $this->deleteJson('/api/' . API_VER . '/categories/9999');
+
+    $response
+        ->assertStatus(404)
+        ->assertJsonFragment(['message' => 'Category not found']);
+});
+
+test('retrieve trashed categories', function () {
+    $category = Category::factory()->create();
+    $category->delete(); // soft delete
+
+    $response = $this->getJson('/api/' . API_VER . '/categories-trash');
+
+    $response
+        ->assertStatus(200)
+        ->assertJsonFragment(['message' => 'Trashed categories retrieved'])
+        ->assertJsonCount(1, 'data');
+});
+
+test('recover all trashed categories', function () {
+    $categories = Category::factory(3)->create();
+    Category::query()->delete(); // soft delete all
+
+    $response = $this->postJson('/api/' . API_VER . '/categories-recover-all');
+
+    $response
+        ->assertStatus(200)
+        ->assertJsonFragment(['message' => 'All categories recovered']);
+
+    $this->assertDatabaseCount('categories', 3);
+});
+
+test('remove all trashed categories', function () {
+    $categories = Category::factory(2)->create();
+    Category::query()->delete();
+
+    $response = $this->deleteJson('/api/' . API_VER . '/categories-remove-all');
+
+    $response
+        ->assertStatus(200)
+        ->assertJsonFragment(['message' => 'All trashed categories removed permanently']);
+
+    $this->assertDatabaseCount('categories', 0);
+});
+
+test('recover one trashed category successfully', function () {
+    $category = Category::factory()->create();
+    $category->delete();
+
+    $response = $this->postJson('/api/' . API_VER . '/categories-recover/' . $category->id);
+
+    $response
+        ->assertStatus(200)
+        ->assertJsonFragment(['message' => 'Category recovered']);
+
+    $this->assertDatabaseHas('categories', ['id' => $category->id, 'deleted_at' => null]);
+});
+
+test('recover one category fails if not in trash', function () {
+    $category = Category::factory()->create();
+
+    $response = $this->postJson('/api/' . API_VER . '/categories-recover/' . $category->id);
+
+    $response
+        ->assertStatus(404)
+        ->assertJsonFragment(['message' => 'Category not found in trash']);
+});
+
+test('remove one trashed category successfully', function () {
+    $category = Category::factory()->create();
+    $category->delete();
+
+    $response = $this->deleteJson('/api/' . API_VER . '/categories-remove/' . $category->id);
+
+    $response
+        ->assertStatus(200)
+        ->assertJsonFragment(['message' => 'Category removed permanently']);
+
+    $this->assertDatabaseMissing('categories', ['id' => $category->id]);
+});
+
+test('remove one category fails if not in trash', function () {
+    $category = Category::factory()->create();
+
+    $response = $this->deleteJson('/api/' . API_VER . '/categories-remove/' . $category->id);
+
+    $response
+        ->assertStatus(404)
+        ->assertJsonFragment(['message' => 'Category not found in trash']);
+});
