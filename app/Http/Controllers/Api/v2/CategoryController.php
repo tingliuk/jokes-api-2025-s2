@@ -80,8 +80,13 @@ class CategoryController extends Controller
      */
     public function destroy(string $id)
     {
-        $category = Category::whereId($id)->delete();
-        return ApiResponse::success($category, 'Category deleted');
+        $category = Category::find($id);
+        if (!$category) {
+            return ApiResponse::error(null, "Category not found", 404);
+        }
+        $category->delete(); // soft delete
+        return ApiResponse::success(null, 'Category deleted');
+
     }
 
     /**
